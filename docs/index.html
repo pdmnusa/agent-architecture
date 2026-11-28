@@ -1,0 +1,431 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Agent Constellation — Pedro OS</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300;12..96,500;12..96,800&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: palco de cinema em tela cheia; UI flutuante discreta nas bordas; painel de detalhe à direita (folha inferior no celular). Visual único, escuro por escolha. */
+:root{
+  --void:#04060c; --ink:#0a0f1d; --glass:rgba(12,18,34,.72); --line:rgba(160,175,210,.16);
+  --fg:#eaedf5; --muted:#8a93aa; --gold:#dcb56c;
+  --st-vivo:#7fd6c2; --st-rest:#8fb3ff; --st-fund:#e8a84b; --st-novo:#ffffff; --st-arq:#e2626b;
+  --f-display:"Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --f-mono:"JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{background:var(--void);color:var(--fg);font-family:var(--f-display);overflow:hidden;margin:0}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+#stage.drag{cursor:grabbing}
+.ui{position:fixed;z-index:5;pointer-events:none}
+.ui > *{pointer-events:auto}
+#head{top:calc(env(safe-area-inset-top,0px) + 18px);left:max(18px,env(safe-area-inset-left,0px));max-width:min(520px,calc(100vw - 36px))}
+.eyebrow{font-family:var(--f-mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--gold);opacity:.9}
+h1{font-weight:800;font-size:clamp(28px,5vw,54px);line-height:.95;margin:.25em 0 .2em;letter-spacing:-.02em;text-wrap:balance}
+.sub{font-weight:300;color:var(--muted);font-size:14px;line-height:1.5;max-width:44ch}
+#stats{display:flex;gap:18px;margin-top:14px;flex-wrap:wrap}
+#stats div{font-family:var(--f-mono);font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.12em}
+#stats b{display:block;font-family:var(--f-display);font-weight:500;font-size:22px;color:var(--fg);letter-spacing:0;font-variant-numeric:tabular-nums}
+#controls{top:calc(env(safe-area-inset-top,0px) + 18px);right:max(18px,env(safe-area-inset-right,0px));display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+button{font:inherit;font-family:var(--f-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--fg);background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:9px 14px;cursor:pointer;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:border-color .2s,background .2s}
+button:hover{border-color:var(--gold)}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button.on{background:rgba(220,181,108,.16);border-color:var(--gold);color:#fff}
+#legend{bottom:calc(env(safe-area-inset-bottom,0px) + 16px);left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:7px 11px;font-size:10.5px}
+.chip i{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.chip.off{opacity:.35}
+#caption{left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 120px);transform:translateX(-50%);text-align:center;width:min(640px,calc(100vw - 32px));opacity:0;transition:opacity .8s}
+#caption.show{opacity:1}
+#caption .k{font-family:var(--f-mono);font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:var(--gold)}
+#caption .t{font-weight:800;font-size:clamp(26px,4.4vw,46px);letter-spacing:-.02em;margin:.15em 0}
+#caption .d{color:var(--muted);font-weight:300;font-size:15px;line-height:1.5}
+#panel{top:calc(env(safe-area-inset-top,0px) + 70px);right:max(18px,env(safe-area-inset-right,0px));width:min(360px,calc(100vw - 36px));background:var(--glass);border:1px solid var(--line);border-radius:16px;padding:18px 18px 16px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+#panel .pc{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.18em;text-transform:uppercase}
+#panel h2{font-weight:800;font-size:22px;margin:.3em 0 .1em;letter-spacing:-.01em;word-break:break-word}
+#panel .role{color:#c9cfdd;font-weight:300;font-size:14px;line-height:1.5;margin:.4em 0 .9em}
+#panel .st{display:inline-flex;align-items:center;gap:8px;font-family:var(--f-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;padding:5px 10px;border-radius:999px;border:1px solid var(--line)}
+#panel .act{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:13.5px;line-height:1.55;color:var(--fg)}
+#panel .act span{display:block;font-family:var(--f-mono);font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);margin-bottom:4px}
+#panel .x{position:absolute;top:10px;right:10px;padding:5px 9px}
+#tip{position:fixed;z-index:6;pointer-events:none;font-family:var(--f-mono);font-size:11px;padding:6px 9px;border-radius:8px;background:rgba(5,8,16,.88);border:1px solid var(--line);color:var(--fg);white-space:nowrap;opacity:0;transition:opacity .15s}
+#hint{position:fixed;z-index:4;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);right:max(18px,env(safe-area-inset-right,0px));font-family:var(--f-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);pointer-events:none;text-align:right}
+.vignette{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.55) 100%)}
+.bars{position:fixed;left:0;right:0;height:0;background:#000;z-index:3;transition:height 1.2s cubic-bezier(.7,0,.2,1);pointer-events:none}
+.bars.top{top:0}.bars.bot{bottom:0}
+body.cinema .bars{height:9vh}
+body.cinema #head,body.cinema #legend,body.cinema #hint{opacity:.0;transition:opacity .8s}
+#head,#legend,#hint{transition:opacity .8s}
+@media (max-width:720px){
+  #panel{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));width:auto;max-height:52vh;overflow:auto}
+  #hint{display:none}
+  #controls{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 104px)}
+  .sub{display:none}
+  #caption{bottom:calc(env(safe-area-inset-bottom,0px) + 170px)}
+}
+</style>
+
+</head><body><canvas id="stage" aria-label="Constelação interativa dos agentes de Pedro D. Miranda"></canvas>
+<div class="vignette"></div>
+<div class="bars top"></div><div class="bars bot"></div>
+
+<header id="head" class="ui">
+  <div class="eyebrow">Pedro OS · arquitetura de agentes</div>
+  <h1>Constelação de Agentes</h1>
+  <p class="sub">Cada ponto é um agente de IA. As galáxias são as frentes de trabalho de um escritório de advocacia e advisory. Os pulsos de luz mostram o trabalho passando de um agente para outro.</p>
+  <div id="stats"></div>
+</header>
+
+<nav id="controls" class="ui">
+  <button id="bCinema" type="button">▶ Modo cinema</button>
+  <button id="bReset" type="button">Recentrar</button>
+  <button id="bLabels" type="button" class="on">Nomes</button>
+</nav>
+
+<div id="legend" class="ui">
+  <div class="row" id="stChips" hidden></div>
+  <div class="row" id="clChips"></div>
+</div>
+
+<div id="caption" class="ui"><div class="k"></div><div class="t"></div><div class="d"></div></div>
+<aside id="panel" class="ui" hidden></aside>
+<div id="tip"></div>
+<div id="hint">Arraste para girar · role para aproximar · clique num agente</div>
+
+<script>
+/* ============ DADOS ============ */
+const STATUS = {
+  vivo:     {label:"Manter",    color:"#7fd6c2"},
+  ajustar:  {label:"Reescrever",color:"#c7a6ff"},
+  restaurar:{label:"Restaurado ✓", color:"#8fb3ff"},
+  fundir:   {label:"Fundir",    color:"#e8a84b"},
+  novo:     {label:"Criar",     color:"#ffffff"},
+  arquivar: {label:"Arquivar",  color:"#e2626b"}
+};
+/*__DATA__*/
+const CLUSTERS = [
+ {id:"comando",name:"Comando & Decisão",hue:"#dcb56c",desc:"Prioridades, decisões e o conselho que avalia o todo"},
+ {id:"memoria",name:"Memória & Cérebro",hue:"#b9a3ff",desc:"O que o sistema lembra, e se o que ele lembra ainda é verdade"},
+ {id:"autoridade",name:"Autoridade Brasil",hue:"#ff8a6b",desc:"Sistema Editorial v7 e os canais que distribuem a voz"},
+ {id:"internacional",name:"Internacional EN",hue:"#6fb6ff",desc:"Decision Debt, The Patch System e o público americano"},
+ {id:"advocacia",name:"Advocacia Estratégica",hue:"#7fd6c2",desc:"Pesquisa, peças, teses e a porta de entrada de casos"},
+ {id:"advisory",name:"Advisory Societário",hue:"#e58fb6",desc:"Diagnóstico, conflito, sucessão e cultura para empresas reais"},
+ {id:"educacao",name:"Livros & Produtos",hue:"#a3d977",desc:"Manuscritos, revisão editorial e produtos digitais"},
+ {id:"remand",name:"Remand & Transpor",hue:"#4fd1d9",desc:"Os multissistemas jurídicos: transporte urbano e seguro saúde"},
+ {id:"operacao",name:"Operação & GitHub",hue:"#c9d1e3",desc:"Rotinas agendadas, automação, segurança e vitrine pública"}
+];
+const NODES = [
+ // COMANDO
+ {id:"briefing-matinal",c:"comando",s:"vivo",r:"Resumo do dia: Gmail, Calendar, prazos e o que mudou nos projetos.",a:"Resumo do dia: Gmail, Calendar, prazos e o que mudou nos projetos."},
+ {id:"analista-investimento-dd",c:"advisory",s:"vivo",r:"Due diligence e análise de investimento: DRE, balanço, valuation e riscos.",a:"Due diligence e análise de investimento: DRE, balanço, valuation e riscos."},
+ {id:"intake-processual",c:"advocacia",s:"vivo",r:"Lê os autos que chegam pelo WhatsApp, cadastra o CNJ, controla o prazo e entrega ao redator.",a:"Lê os autos que chegam pelo WhatsApp, cadastra o CNJ, controla o prazo e entrega ao redator."},
+ {id:"editor-manuscrito",c:"educacao",s:"vivo",r:"Lê os comentários da editora no Google Docs e prepara as respostas para sua aprovação.",a:"Lê os comentários da editora no Google Docs e prepara as respostas para sua aprovação."},
+ {id:"guarda-newsletter",c:"autoridade",s:"vivo",r:"Confere lista, prévia e janela de veto antes de qualquer envio.",a:"Confere lista, prévia e janela de veto antes de qualquer envio."},
+ {id:"prospector-apollo",c:"operacao",s:"vivo",r:"Enriquece prospects e monta listas no Apollo para os negócios do portfólio.",a:"Enriquece prospects e monta listas no Apollo para os negócios do portfólio."},
+ {id:"pedro-chief-of-staff",c:"comando",s:"vivo",r:"Organiza prioridades, projetos e decisões conforme o portfólio vigente.",a:"Organiza prioridades, projetos e decisões conforme o portfólio vigente."},
+ {id:"conselho-estrategico",c:"comando",s:"vivo",r:"Mesa permanente de 26 cadeiras que avalia o projeto inteiro.",a:"Mesa permanente de 26 cadeiras que avalia o projeto inteiro."},
+ {id:"monitor-portfolio",c:"comando",s:"vivo",r:"Varre projetos dormentes (Remand, DOXA, SaaS, LangChain) e força a decisão ativo, pausado ou morto.",a:"Varre projetos dormentes (Remand, DOXA, SaaS, LangChain) e força a decisão ativo, pausado ou morto."},
+ // MEMORIA
+ {id:"pedro-memory-curator",c:"memoria",s:"vivo",r:"Mantém a memória do Pedro OS com autoria, estado e privacidade.",a:"Mantém a memória do Pedro OS com autoria, estado e privacidade."},
+ {id:"guardiao-coerencia",c:"memoria",s:"vivo",r:"Detecta contradições entre fontes oficiais e as propaga para os agentes.",a:"Detecta contradições entre fontes oficiais e as propaga para os agentes."},
+ {id:"captura-diaria",c:"memoria",s:"vivo",r:"Transforma reuniões (Granola), e-mails e dia em notas, pessoas e decisões.",a:"Transforma reuniões (Granola), e-mails e dia em notas, pessoas e decisões."},
+ {id:"registro-evidencias",c:"memoria",s:"vivo",r:"Mantém o registro de credenciais e provas que os agentes podem citar.",a:"Mantém o registro de credenciais e provas que os agentes podem citar."},
+ // AUTORIDADE
+ {id:"pedro-content-studio",c:"autoridade",s:"vivo",r:"Núcleo do Sistema Editorial Jurídico v7.",a:"Núcleo do Sistema Editorial Jurídico v7."},
+ {id:"newsletter-conselho-de-dono",c:"autoridade",s:"vivo",r:"Newsletter Conselho de Dono.",a:"Newsletter Conselho de Dono."},
+ {id:"pedro-articles-seo",c:"autoridade",s:"vivo",r:"Artigos jurídicos contínuos para SEO e conversão ética.",a:"Artigos jurídicos contínuos para SEO e conversão ética."},
+ {id:"pedro-legal-opportunity-radar",c:"autoridade",s:"vivo",r:"Pontua oportunidades editoriais jurídicas atuais.",a:"Pontua oportunidades editoriais jurídicas atuais."},
+ {id:"pedro-speaking",c:"autoridade",s:"vivo",r:"Palestras de Filosofia de Negócios.",a:"Palestras de Filosofia de Negócios."},
+ {id:"carrossel-instagram",c:"autoridade",s:"vivo",r:"Carrosséis do feed do Instagram.",a:"Carrosséis do feed do Instagram."},
+ {id:"carrossel-linkedin",c:"autoridade",s:"vivo",r:"Carrosséis PDF do LinkedIn.",a:"Carrosséis PDF do LinkedIn."},
+ {id:"roteirista-diario",c:"autoridade",s:"vivo",r:"Roteiros de Reels.",a:"Roteiros de Reels."},
+ {id:"tiktok-diario",c:"autoridade",s:"vivo",r:"Roteiros de TikTok.",a:"Roteiros de TikTok."},
+ {id:"linkedin-post",c:"autoridade",s:"vivo",r:"Post de texto bilíngue do LinkedIn.",a:"Post de texto bilíngue do LinkedIn."},
+ {id:"descomplica-empresarial",c:"autoridade",s:"vivo",r:"Vídeos didáticos de YouTube e LinkedIn.",a:"Vídeos didáticos de YouTube e LinkedIn."},
+ {id:"editor-viral-spec",c:"autoridade",s:"vivo",r:"Spec de edição segundo a segundo para vídeos curtos.",a:"Spec de edição segundo a segundo para vídeos curtos."},
+ {id:"ledger-performance",c:"autoridade",s:"vivo",r:"Puxa métricas de Instagram, LinkedIn e HubSpot e fecha o ciclo de aprendizado.",a:"Puxa métricas de Instagram, LinkedIn e HubSpot e fecha o ciclo de aprendizado."},
+ // INTERNACIONAL
+ {id:"pedro-international-brand",c:"internacional",s:"vivo",r:"Adapta pensamento e autoridade para públicos em inglês.",a:"Adapta pensamento e autoridade para públicos em inglês."},
+ {id:"decision-debt-essayist",c:"internacional",s:"vivo",r:"Ensaios gratuitos que constroem a audiência do Decision Debt.",a:"Ensaios gratuitos que constroem a audiência do Decision Debt."},
+ {id:"decision-debt-shortform",c:"internacional",s:"vivo",r:"LinkedIn, vídeos e quote cards em inglês.",a:"LinkedIn, vídeos e quote cards em inglês."},
+ {id:"envelope-desk",c:"internacional",s:"vivo",r:"Capítulo 9: negativas, recursos e o envelope.",a:"Capítulo 9: negativas, recursos e o envelope."},
+ {id:"seven-elements-teardown",c:"internacional",s:"vivo",r:"Os sete elementos aplicados a uma decisão real e pública.",a:"Os sete elementos aplicados a uma decisão real e pública."},
+ {id:"patch-system-essayist",c:"internacional",s:"vivo",r:"Ensaios de thepatchsystembook.com.",a:"Ensaios de thepatchsystembook.com."},
+ {id:"the-owners-table",c:"internacional",s:"vivo",r:"Newsletter em inglês para famílias empresárias.",a:"Newsletter em inglês para famílias empresárias."},
+ // ADVOCACIA
+ {id:"intake-casos",c:"advocacia",s:"vivo",r:"Opera o 'Relate o seu caso': recebe, tria, monta a ficha e alimenta o pipeline.",a:"Opera o 'Relate o seu caso': recebe, tria, monta a ficha e alimenta o pipeline."},
+ {id:"pedro-legal-research",c:"advocacia",s:"vivo",r:"Pesquisa legislação e precedentes em fonte primária.",a:"Pesquisa legislação e precedentes em fonte primária."},
+ {id:"pedro-legal-drafter",c:"advocacia",s:"vivo",r:"Redige instrumentos jurídicos.",a:"Redige instrumentos jurídicos."},
+ {id:"pedro-legal-risk-review",c:"advocacia",s:"vivo",r:"Revisão de risco: APTO, APTO COM RESSALVAS ou BLOQUEADO.",a:"Revisão de risco: APTO, APTO COM RESSALVAS ou BLOQUEADO."},
+ {id:"pedro-teses-radar",c:"advocacia",s:"vivo",r:"Banco de Teses semanal.",a:"Banco de Teses semanal."},
+ {id:"pedro-legal-acquisition",c:"advocacia",s:"vivo",r:"Aquisição ética de clientes jurídicos.",a:"Aquisição ética de clientes jurídicos."},
+ {id:"pedro-legal-conversion-editor",c:"advocacia",s:"vivo",r:"QA de clareza e conversão do site jurídico.",a:"QA de clareza e conversão do site jurídico."},
+ {id:"tributarista-master",c:"advocacia",s:"vivo",r:"Parecerista tributário: reforma, ITCMD, holdings, dividendos.",a:"Parecerista tributário: reforma, ITCMD, holdings, dividendos."},
+ // ADVISORY
+ {id:"pedro-advisory-strategist",c:"advisory",s:"vivo",r:"Estrutura trabalhos de advisory.",a:"Estrutura trabalhos de advisory."},
+ {id:"pedro-business-case-analyst",c:"advisory",s:"vivo",r:"Lê casos empresariais como decisões humanas.",a:"Lê casos empresariais como decisões humanas."},
+ {id:"analista-contratual",c:"advisory",s:"vivo",r:"Análise de contrato social e acordo de sócios.",a:"Análise de contrato social e acordo de sócios."},
+ {id:"arquiteto-societario",c:"advisory",s:"vivo",r:"Estruturação e reconstrução societária.",a:"Estruturação e reconstrução societária."},
+ {id:"resolutor-conflito-societario",c:"advisory",s:"vivo",r:"Conflito entre sócios e dispute board interno.",a:"Conflito entre sócios e dispute board interno."},
+ {id:"programa-sucessao",c:"advisory",s:"vivo",r:"Sucessão e governança familiar.",a:"Sucessão e governança familiar."},
+ {id:"cultura-governanca",c:"advisory",s:"vivo",r:"Diagnóstico de cultura e riscos psicossociais.",a:"Diagnóstico de cultura e riscos psicossociais."},
+ {id:"proposta-advisory",c:"advisory",s:"vivo",r:"Transforma o diagnóstico em proposta com preço canônico único.",a:"Transforma o diagnóstico em proposta com preço canônico único."},
+ // EDUCACAO
+ {id:"pedro-product-architect",c:"educacao",s:"vivo",r:"Cursos, livros e produtos a partir de IP canônica.",a:"Cursos, livros e produtos a partir de IP canônica."},
+ {id:"pedro-commercial-funnel",c:"educacao",s:"vivo",r:"Funis de educação, advisory e parcerias.",a:"Funis de educação, advisory e parcerias."},
+ {id:"revisao-editorial-master",c:"educacao",s:"vivo",r:"Esteira de revisão de 8 fases para manuscritos.",a:"Esteira de revisão de 8 fases para manuscritos."},
+ {id:"monitor-doxa",c:"educacao",s:"vivo",r:"Acompanha os livros na DOXA, KDP e as erratas.",a:"Acompanha os livros na DOXA, KDP e as erratas."},
+ {id:"conversor-roteiro-avatar",c:"educacao",s:"vivo",r:"Prepara aulas para o avatar no HeyGen.",a:"Prepara aulas para o avatar no HeyGen."},
+ // REMAND
+ {id:"conselho-transporte",c:"remand",s:"vivo",r:"Conselho técnico do RemandTranspor.",a:"Conselho técnico do RemandTranspor."},
+ {id:"corpus-normativo-transporte",c:"remand",s:"vivo",r:"P2: corpus normativo versionado.",a:"P2: corpus normativo versionado."},
+ {id:"jurisprudencia-transporte",c:"remand",s:"vivo",r:"P3: base jurisprudencial e benchmark.",a:"P3: base jurisprudencial e benchmark."},
+ {id:"parecer-probatorio-transporte",c:"remand",s:"vivo",r:"P4: ranking das provas.",a:"P4: ranking das provas."},
+ {id:"confronto-trabalhista-transporte",c:"remand",s:"vivo",r:"P5/P6 trabalhista.",a:"P5/P6 trabalhista."},
+ {id:"confronto-civel-transporte",c:"remand",s:"vivo",r:"P5/P6 cível.",a:"P5/P6 cível."},
+ {id:"risco-acordo-transporte",c:"remand",s:"vivo",r:"P8/P9: risco e acordo.",a:"P8/P9: risco e acordo."},
+ {id:"redator-pecas-transporte",c:"remand",s:"vivo",r:"P7/P11/P13: peças.",a:"P7/P11/P13: peças."},
+ {id:"estatistica-juridica-cliente",c:"remand",s:"vivo",r:"P10/P12: o laço de desfecho.",a:"P10/P12: o laço de desfecho."},
+ {id:"conselho-remand",c:"remand",s:"vivo",r:"Conselho técnico do Remand (EUA).",a:"Conselho técnico do Remand (EUA)."},
+ // OPERACAO
+ {id:"pedro-operations-ai",c:"operacao",s:"vivo",r:"Desenha operações e soluções de IA.",a:"Desenha operações e soluções de IA."},
+ {id:"orquestrador-rotinas",c:"operacao",s:"vivo",r:"Inventário, healthcheck e alerta das rotinas agendadas.",a:"Inventário, healthcheck e alerta das rotinas agendadas."},
+ {id:"guarda-segredos",c:"operacao",s:"vivo",r:"Varre segredos e dados pessoais antes de qualquer commit, push ou publicação.",a:"Varre segredos e dados pessoais antes de qualquer commit, push ou publicação."},
+ {id:"curador-github",c:"operacao",s:"vivo",r:"Mantém o perfil, os repositórios-vitrine, os READMEs e a sincronização dos agentes.",a:"Mantém o perfil, os repositórios-vitrine, os READMEs e a sincronização dos agentes."},
+ {id:"sync-claude-codex",c:"operacao",s:"vivo",r:"Mantém os agentes do Claude e do Codex com a mesma versão.",a:"Mantém os agentes do Claude e do Codex com a mesma versão."}
+];
+const FLOWS = [
+ ["intake-processual","pedro-legal-drafter"],["briefing-matinal","pedro-chief-of-staff"],["guarda-newsletter","newsletter-conselho-de-dono"],["analista-investimento-dd","pedro-business-case-analyst"],["editor-manuscrito","revisao-editorial-master"],
+ ["pedro-legal-opportunity-radar","pedro-content-studio"],["pedro-content-studio","carrossel-instagram"],["pedro-content-studio","roteirista-diario"],["roteirista-diario","editor-viral-spec"],["pedro-content-studio","ledger-performance"],["ledger-performance","pedro-chief-of-staff"],
+ ["intake-casos","pedro-legal-research"],["pedro-legal-research","pedro-legal-drafter"],["pedro-legal-drafter","pedro-legal-risk-review"],["pedro-teses-radar","pedro-articles-seo"],["pedro-legal-acquisition","intake-casos"],
+ ["intake-casos","pedro-advisory-strategist"],["pedro-advisory-strategist","analista-contratual"],["pedro-advisory-strategist","resolutor-conflito-societario"],["analista-contratual","proposta-advisory"],
+ ["captura-diaria","pedro-memory-curator"],["guardiao-coerencia","pedro-memory-curator"],["registro-evidencias","pedro-content-studio"],
+ ["orquestrador-rotinas","conselho-estrategico"],["orquestrador-rotinas","newsletter-conselho-de-dono"],["orquestrador-rotinas","pedro-teses-radar"],["conselho-estrategico","pedro-chief-of-staff"],["monitor-portfolio","pedro-chief-of-staff"],
+ ["guarda-segredos","curador-github"],["sync-claude-codex","curador-github"],
+ 
+ ["corpus-normativo-transporte","confronto-trabalhista-transporte"],["jurisprudencia-transporte","confronto-civel-transporte"],["parecer-probatorio-transporte","risco-acordo-transporte"],["confronto-trabalhista-transporte","redator-pecas-transporte"],["redator-pecas-transporte","estatistica-juridica-cliente"],
+ ["pedro-international-brand","decision-debt-essayist"],["seven-elements-teardown","decision-debt-shortform"],["revisao-editorial-master","monitor-doxa"]
+];
+
+/*__END_DATA__*/
+
+/* ============ MOTOR ============ */
+const cv = document.getElementById('stage'), ctx = cv.getContext('2d');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
+addEventListener('resize',resize);resize();
+
+const hex2rgb=h=>{h=h.replace('#','');return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]};
+const rgba=(h,a)=>{const [r,g,b]=hex2rgb(h);return `rgba(${r},${g},${b},${a})`};
+const ease=t=>1-Math.pow(1-t,4);
+const lerp=(a,b,t)=>a+(b-a)*t;
+
+// layout 3D
+const CORE={id:'__core',x:0,y:0,z:0};
+const clusterById={};
+const R_RING=560;
+CLUSTERS.forEach((c,i)=>{
+  const a=i/CLUSTERS.length*Math.PI*2;
+  const tilt=Math.sin(a*2)*70;
+  c.x=Math.cos(a)*R_RING; c.z=Math.sin(a)*R_RING; c.y=tilt; c.angle=a;
+  c.members=NODES.filter(n=>n.c===c.id); clusterById[c.id]=c;
+});
+NODES.forEach(n=>{
+  const c=clusterById[n.c]; const m=c.members; const k=m.indexOf(n); const N=m.length;
+  const r=34+Math.sqrt(N)*19;
+  const phi=Math.acos(1-2*(k+.5)/N), th=Math.PI*(1+Math.sqrt(5))*k;
+  n.tx=c.x+r*Math.sin(phi)*Math.cos(th); n.ty=c.y+r*Math.cos(phi)*.8; n.tz=c.z+r*Math.sin(phi)*Math.sin(th);
+  n.delay=Math.random()*.9; n.seed=Math.random()*Math.PI*2; n.x=0;n.y=0;n.z=0;
+});
+const byId={};NODES.forEach(n=>byId[n.id]=n);
+
+// links: core->hub, hub->node, flows
+const LINKS=[];
+CLUSTERS.forEach(c=>LINKS.push({a:CORE,b:c,kind:'spine'}));
+NODES.forEach(n=>LINKS.push({a:clusterById[n.c],b:n,kind:'member'}));
+FLOWS.forEach(([a,b])=>{if(byId[a]&&byId[b])LINKS.push({a:byId[a],b:byId[b],kind:'flow'})});
+const PULSES=[];
+LINKS.forEach((l,i)=>{const k=l.kind==='spine'?3:l.kind==='flow'?2:(Math.random()<.35?1:0);for(let j=0;j<k;j++)PULSES.push({l,t:Math.random(),v:.08+Math.random()*.12})});
+
+// estrelas
+const STARS=[];for(let i=0;i<1400;i++){const u=Math.random()*2-1,th=Math.random()*Math.PI*2,r=1600+Math.random()*2200,s=Math.sqrt(1-u*u);STARS.push({x:r*s*Math.cos(th),y:r*u,z:r*s*Math.sin(th),m:Math.random(),tw:Math.random()*6})}
+
+// câmera
+const cam={yaw:.6,pitch:.42,dist:2600,tyaw:.6,tpitch:.42,tdist:1750,fx:0,fy:0,fz:0,tfx:0,tfy:0,tfz:0};
+let auto=true, t0=performance.now(), showLabels=true, focus=null, hover=null, selected=null;
+const stOff=new Set(), clOff=new Set();
+
+function project(p){
+  let x=p.x-cam.fx,y=p.y-cam.fy,z=p.z-cam.fz;
+  const cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw);let x1=x*cy-z*sy,z1=x*sy+z*cy;
+  const cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);let y1=y*cp-z1*sp,z2=y*sp+z1*cp;
+  const zc=z2+cam.dist; const f=(Math.min(W,H)*1.05)/Math.max(60,zc);
+  return {sx:W/2+x1*f,sy:H/2+y1*f,f,zc};
+}
+const visible=n=>!stOff.has(n.s)&&!clOff.has(n.c);
+
+function frame(now){
+  const T=(now-t0)/1000;
+  // intro
+  const intro=reduce?1:Math.min(1,T/3.2);
+  NODES.forEach(n=>{const p=reduce?1:ease(Math.max(0,Math.min(1,(T-n.delay)/2.2)));const wob=reduce?0:Math.sin(T*.6+n.seed)*4;n.x=lerp(0,n.tx,p);n.y=lerp(0,n.ty,p)+wob;n.z=lerp(0,n.tz,p)});
+  if(auto&&!reduce)cam.tyaw+=0.0009;
+  cam.yaw+=(cam.tyaw-cam.yaw)*.05;cam.pitch+=(cam.tpitch-cam.pitch)*.05;cam.dist+=(cam.tdist-cam.dist)*.05;
+  cam.fx+=(cam.tfx-cam.fx)*.05;cam.fy+=(cam.tfy-cam.fy)*.05;cam.fz+=(cam.tfz-cam.fz)*.05;
+
+  ctx.globalCompositeOperation='source-over';
+  ctx.fillStyle='#04060c';ctx.fillRect(0,0,W,H);
+  // estrelas (paralaxe: menos rotação)
+  const sy0=cam.yaw;cam.yaw=sy0*.35;
+  ctx.globalCompositeOperation='lighter';
+  for(const s of STARS){const p=project(s);if(p.zc<0)continue;const a=(.25+.55*s.m)*(.6+.4*Math.sin(T*1.3+s.tw));ctx.fillStyle=`rgba(200,210,255,${a*.55})`;const r=s.m>.97?1.4:.7;ctx.fillRect(p.sx,p.sy,r,r)}
+  cam.yaw=sy0;
+
+  // nebulosas
+  for(const c of CLUSTERS){const p=project(c);if(p.zc<0)continue;const dim=clOff.has(c.id)?.25:1;const rad=Math.max(40,200*p.f);const g=ctx.createRadialGradient(p.sx,p.sy,0,p.sx,p.sy,rad);g.addColorStop(0,rgba(c.hue,.20*dim*intro));g.addColorStop(.45,rgba(c.hue,.06*dim*intro));g.addColorStop(1,rgba(c.hue,0));ctx.fillStyle=g;ctx.fillRect(p.sx-rad,p.sy-rad,rad*2,rad*2)}
+  // núcleo
+  const pc=project(CORE);{const rad=Math.max(30,150*pc.f)*(1+.05*Math.sin(T*2));const g=ctx.createRadialGradient(pc.sx,pc.sy,0,pc.sx,pc.sy,rad);g.addColorStop(0,'rgba(255,236,190,.95)');g.addColorStop(.15,'rgba(220,181,108,.55)');g.addColorStop(1,'rgba(220,181,108,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(pc.sx,pc.sy,rad,0,7);ctx.fill()}
+
+  // links
+  for(const l of LINKS){
+    const vb=l.b.s?visible(l.b):!clOff.has(l.b.id); const va=l.a.s?visible(l.a):true; if(!va||!vb)continue;
+    const A=project(l.a),B=project(l.b);if(A.zc<0||B.zc<0)continue;
+    const hue=l.kind==='spine'?l.b.hue:l.kind==='member'?l.a.hue:'#dcb56c';
+    let al=l.kind==='spine'?.22:l.kind==='flow'?.20:.10;
+    if(focus&&l.kind!=='spine'){const fc=focus;const inF=(l.b.c===fc||l.a.id===fc||l.a.c===fc);al*=inF?2.2:.35}
+    if(selected&&(l.a===selected||l.b===selected))al=.75;
+    ctx.strokeStyle=rgba(hue,al*intro);ctx.lineWidth=l.kind==='flow'?1.1:.8;
+    ctx.beginPath();
+    if(l.kind==='flow'){const mx=(A.sx+B.sx)/2,my=(A.sy+B.sy)/2-40*Math.min(A.f,B.f)*3;ctx.moveTo(A.sx,A.sy);ctx.quadraticCurveTo(mx,my,B.sx,B.sy)}
+    else{ctx.moveTo(A.sx,A.sy);ctx.lineTo(B.sx,B.sy)}
+    ctx.stroke();
+  }
+  // pulsos
+  if(!reduce)for(const p of PULSES){
+    p.t+=p.v*0.016;if(p.t>1)p.t-=1;const l=p.l;
+    if((l.b.s&&!visible(l.b))||(l.a.s&&!visible(l.a)))continue;
+    const q={x:lerp(l.a.x,l.b.x,p.t),y:lerp(l.a.y,l.b.y,p.t),z:lerp(l.a.z,l.b.z,p.t)};
+    if(l.kind==='flow'){q.y-=Math.sin(p.t*Math.PI)*60}
+    const P=project(q);if(P.zc<0)continue;
+    const hue=l.kind==='spine'?l.b.hue:l.kind==='member'?l.a.hue:'#ffe2a6';
+    const r=Math.max(1,2.4*P.f*2.2);const g=ctx.createRadialGradient(P.sx,P.sy,0,P.sx,P.sy,r*4);g.addColorStop(0,rgba(hue,.9*intro));g.addColorStop(1,rgba(hue,0));ctx.fillStyle=g;ctx.fillRect(P.sx-r*4,P.sy-r*4,r*8,r*8);
+  }
+
+  // nós (ordenados por profundidade)
+  const items=[];
+  for(const c of CLUSTERS){const p=project(c);items.push({o:c,p,hub:true})}
+  for(const n of NODES){const p=project(n);items.push({o:n,p})}
+  items.sort((a,b)=>b.p.zc-a.p.zc);
+  const pick=[];
+  for(const it of items){
+    const {o,p}=it;if(p.zc<0)continue;
+    const depth=Math.max(.25,Math.min(1,1600/p.zc-.55));
+    if(it.hub){
+      const dim=(clOff.has(o.id)?.25:1)*(focus&&focus!==o.id?.35:1);const r=Math.max(4,11*p.f*2.4);
+      ctx.globalCompositeOperation='lighter';
+      ctx.strokeStyle=rgba(o.hue,.85*dim*intro);ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(p.sx,p.sy,r,0,7);ctx.stroke();
+      ctx.strokeStyle=rgba(o.hue,.25*dim*intro);ctx.beginPath();ctx.arc(p.sx,p.sy,r*1.9+Math.sin(T*1.5+o.angle)*2,0,7);ctx.stroke();
+      ctx.globalCompositeOperation='source-over';
+      ctx.font=`800 ${Math.max(10,Math.min(20,13*p.f*2.6))}px ${getComputedStyle(document.documentElement).getPropertyValue('--f-display')}`;
+      ctx.fillStyle=`rgba(234,237,245,${.92*dim*intro*Math.max(.35,depth)})`;ctx.textAlign='center';
+      ctx.fillText(o.name.toUpperCase(),p.sx,p.sy-r*2.4-6);
+      ctx.font=`400 10px ${getComputedStyle(document.documentElement).getPropertyValue('--f-mono')}`;
+      ctx.fillStyle=rgba(o.hue,.8*dim*intro);ctx.fillText(o.members.length+' agentes',p.sx,p.sy-r*2.4+8);
+      pick.push({o,sx:p.sx,sy:p.sy,r:r*1.6,hub:true});
+      continue;
+    }
+    const vis=visible(o);const st=STATUS[o.s];
+    let a=(vis?1:.08)*depth*intro;
+    if(focus&&o.c!==focus)a*=.3;
+    const base=Math.max(1.6,(o.s==='novo'?5.2:4.2)*p.f*2.4);
+    const isH=hover===o||selected===o;
+    const c=clusterById[o.c].hue;
+    ctx.globalCompositeOperation='lighter';
+    const g=ctx.createRadialGradient(p.sx,p.sy,0,p.sx,p.sy,base*(isH?6:3));g.addColorStop(0,rgba(c,.9*a));g.addColorStop(.3,rgba(c,.28*a));g.addColorStop(1,rgba(c,0));
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.sx,p.sy,base*(isH?6:3),0,7);ctx.fill();
+    ctx.fillStyle=`rgba(255,255,255,${.95*a})`;ctx.beginPath();ctx.arc(p.sx,p.sy,base*.55,0,7);ctx.fill();
+    // anel de status
+    ctx.globalCompositeOperation='source-over';
+    ctx.lineWidth=1.3;ctx.strokeStyle=rgba(st.color,(o.s==='vivo'?.0:.9)*a);
+    if(o.s==='restaurar'){ctx.setLineDash([3,3]);ctx.lineDashOffset=-T*8}
+    if(o.s!=='vivo'){ctx.beginPath();ctx.arc(p.sx,p.sy,base*1.9+(o.s==='novo'?Math.sin(T*3+o.seed)*base*.5:0),0,7);ctx.stroke()}
+    ctx.setLineDash([]);
+    if(o.s==='arquivar'){ctx.strokeStyle=rgba(st.color,.8*a);ctx.beginPath();ctx.moveTo(p.sx-base,p.sy-base);ctx.lineTo(p.sx+base,p.sy+base);ctx.stroke()}
+    // rótulo
+    const near=(cam.dist<900&&p.zc<1000)||isH||(focus&&o.c===focus&&p.zc<1100);
+    if(showLabels&&vis&&(near||isH)&&intro>.9){
+      ctx.font=`${isH?600:400} ${isH?12:10.5}px ${getComputedStyle(document.documentElement).getPropertyValue('--f-mono')}`;ctx.textAlign='left';
+      ctx.fillStyle=`rgba(234,237,245,${Math.min(1,a*1.2)*(isH?1:.78)})`;ctx.fillText(o.id,p.sx+base*2.2,p.sy+3.5);
+    }
+    if(vis)pick.push({o,sx:p.sx,sy:p.sy,r:Math.max(10,base*3)});
+  }
+  window.__pick=pick;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ============ UI ============ */
+const $=s=>document.querySelector(s);
+const cnt=s=>NODES.filter(n=>n.s===s).length;
+$('#stats').innerHTML=[['Agentes',NODES.length],['Frentes',CLUSTERS.length],].map(([k,v])=>`<div><b>${v}</b>${k}</div>`).join('');
+$('#stChips').innerHTML=Object.entries(STATUS).map(([k,v])=>`<button class="chip" data-st="${k}" type="button"><i style="background:${v.color}"></i>${v.label} · ${cnt(k)}</button>`).join('');
+$('#clChips').innerHTML=CLUSTERS.map(c=>`<button class="chip" data-cl="${c.id}" type="button"><i style="background:${c.hue}"></i>${c.name}</button>`).join('');
+document.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{const k=b.dataset.st;stOff.has(k)?stOff.delete(k):stOff.add(k);b.classList.toggle('off')});
+document.querySelectorAll('[data-cl]').forEach(b=>b.onclick=()=>flyTo(b.dataset.cl));
+$('#bLabels').onclick=e=>{showLabels=!showLabels;e.currentTarget.classList.toggle('on',showLabels)};
+$('#bReset').onclick=()=>{stopCinema();focus=null;selected=null;$('#panel').hidden=true;cam.tfx=cam.tfy=cam.tfz=0;cam.tdist=1750;cam.tpitch=.42;auto=true};
+
+function flyTo(cid){
+  const c=clusterById[cid];if(!c)return;focus=cid;auto=false;
+  cam.tfx=c.x;cam.tfy=c.y;cam.tfz=c.z;cam.tdist=640;cam.tpitch=.25;
+  // girar para que o cluster fique de frente
+  let target=-c.angle-Math.PI/2;while(target-cam.yaw>Math.PI)target-=Math.PI*2;while(cam.yaw-target>Math.PI)target+=Math.PI*2;cam.tyaw=target;
+}
+function caption(k,t,d){const el=$('#caption');el.querySelector('.k').textContent=k;el.querySelector('.t').textContent=t;el.querySelector('.d').textContent=d;el.classList.add('show')}
+let cineTimer=null;
+function stopCinema(){if(cineTimer){clearTimeout(cineTimer);cineTimer=null}document.body.classList.remove('cinema');$('#caption').classList.remove('show');$('#bCinema').classList.remove('on');$('#bCinema').textContent='▶ Modo cinema'}
+$('#bCinema').onclick=()=>{
+  if(cineTimer){stopCinema();return}
+  document.body.classList.add('cinema');$('#bCinema').classList.add('on');$('#bCinema').textContent='■ Parar';$('#panel').hidden=true;selected=null;
+  let i=-1;
+  const step=()=>{
+    i++;
+    if(i===0){focus=null;cam.tfx=cam.tfy=cam.tfz=0;cam.tdist=2100;cam.tpitch=.5;auto=true;caption('Pedro OS','Um escritório inteiro em órbita',`${NODES.length} agentes em ${CLUSTERS.length} frentes.`);cineTimer=setTimeout(step,5200);return}
+    if(i>CLUSTERS.length){focus=null;cam.tfx=cam.tfy=cam.tfz=0;cam.tdist=1750;cam.tpitch=.42;auto=true;caption('Pedro OS','Fontes primárias ou nada','Clique em qualquer ponto para ver o papel de cada agente.');cineTimer=setTimeout(stopCinema,5200);return}
+    const c=CLUSTERS[i-1];flyTo(c.id);
+    const novos=c.members.filter(n=>n.s==='novo').length;
+    caption(`Frente ${i} de ${CLUSTERS.length}`,c.name,c.desc+(novos?` · ${novos} novo${novos>1?'s':''}.`:''));
+    cineTimer=setTimeout(step,5600);
+  };
+  step();
+};
+
+// interação
+let drag=null;
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,yaw:cam.tyaw,pitch:cam.tpitch,moved:false};cv.setPointerCapture(e.pointerId);cv.classList.add('drag');auto=false});
+cv.addEventListener('pointermove',e=>{
+  if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;cam.tyaw=drag.yaw+dx*.005;cam.tpitch=Math.max(-1.2,Math.min(1.2,drag.pitch+dy*.004))}
+  const h=hit(e.clientX,e.clientY);hover=h&&!h.hub?h.o:null;
+  const tip=$('#tip');if(h){tip.textContent=h.hub?h.o.name:`${h.o.id} · ${STATUS[h.o.s].label}`;tip.style.left=(e.clientX+14)+'px';tip.style.top=(e.clientY+14)+'px';tip.style.opacity=1}else tip.style.opacity=0;
+});
+cv.addEventListener('pointerup',e=>{cv.classList.remove('drag');const wasDrag=drag&&drag.moved;drag=null;if(wasDrag)return;const h=hit(e.clientX,e.clientY);if(!h){selected=null;$('#panel').hidden=true;return}if(h.hub){flyTo(h.o.id);return}openPanel(h.o)});
+cv.addEventListener('wheel',e=>{e.preventDefault();cam.tdist=Math.max(260,Math.min(2600,cam.tdist*(1+Math.sign(e.deltaY)*.09)))},{passive:false});
+function hit(x,y){const P=window.__pick||[];let best=null,bd=1e9;for(const p of P){const d=Math.hypot(p.sx-x,p.sy-y);if(d<p.r&&d<bd){bd=d;best=p}}return best}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function openPanel(n){
+  selected=n;const c=clusterById[n.c],st=STATUS[n.s];
+  const p=$('#panel');p.hidden=false;
+  p.innerHTML=`<button class="x" type="button" aria-label="Fechar">✕</button>
+  <div class="pc" style="color:${c.hue}">${esc(c.name)}</div>
+  <h2>${esc(n.id)}</h2>
+  <span class="st" style="color:${st.color};border-color:${rgba(st.color,.5)}"><i style="width:8px;height:8px;border-radius:50%;background:${st.color};display:inline-block"></i>${st.label}</span>
+  <p class="role">${esc(n.r)}</p>
+  `;
+  p.querySelector('.x').onclick=()=>{p.hidden=true;selected=null};
+}
+addEventListener('keydown',e=>{if(e.key==='Escape'){$('#panel').hidden=true;selected=null;stopCinema()}});
+</script>
+
+</body></html>
